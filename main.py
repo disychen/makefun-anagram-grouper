@@ -53,6 +53,20 @@ LOWER = bytes.maketrans(
 LONG = 256  # folded length above which a Counter key beats a prime product
 
 
+_counter = None
+
+
+def _long_key(text):
+    """Counter key for a very long folded word, importing Counter lazily
+    so short-word runs never pay for the collections import."""
+    global _counter
+    if _counter is None:
+        from collections import Counter
+
+        _counter = Counter
+    return frozenset(_counter(text).items())
+
+
 def _next_prime(candidate):
     candidate += 2
     while True:
@@ -91,11 +105,7 @@ def main():
                 continue
             misses += 1
             if len(word) > LONG:
-                from collections import Counter
-
-                key = frozenset(
-                    Counter(word.translate(LOWER).decode()).items()
-                )
+                key = _long_key(word.translate(LOWER).decode())
             else:
                 key = prod(map(table_get, word))
             group = groups_get(key)
@@ -111,11 +121,7 @@ def main():
         # Cache dropped (or never useful): finish without it.
         for word in stream:
             if len(word) > LONG:
-                from collections import Counter
-
-                key = frozenset(
-                    Counter(word.translate(LOWER).decode()).items()
-                )
+                key = _long_key(word.translate(LOWER).decode())
             else:
                 key = prod(map(table_get, word))
             group = groups_get(key)
@@ -138,19 +144,13 @@ def main():
             misses += 1
             if word.isascii():
                 if len(word) > LONG:
-                    from collections import Counter
-
-                    key = frozenset(
-                        Counter(word.translate(LOWER).decode()).items()
-                    )
+                    key = _long_key(word.translate(LOWER).decode())
                 else:
                     key = prod(map(table_get, word))
             else:
                 folded = word.decode().casefold()
                 if len(folded) > LONG:
-                    from collections import Counter
-
-                    key = frozenset(Counter(folded).items())
+                    key = _long_key(folded)
                 else:
                     try:
                         key = prod(map(char_get, folded))
@@ -173,19 +173,13 @@ def main():
         for word in stream:
             if word.isascii():
                 if len(word) > LONG:
-                    from collections import Counter
-
-                    key = frozenset(
-                        Counter(word.translate(LOWER).decode()).items()
-                    )
+                    key = _long_key(word.translate(LOWER).decode())
                 else:
                     key = prod(map(table_get, word))
             else:
                 folded = word.decode().casefold()
                 if len(folded) > LONG:
-                    from collections import Counter
-
-                    key = frozenset(Counter(folded).items())
+                    key = _long_key(folded)
                 else:
                     try:
                         key = prod(map(char_get, folded))
